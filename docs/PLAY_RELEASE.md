@@ -85,42 +85,86 @@ Release notes in Play Console use language tags (≤ 500 chars per language):
   (reading the user's own books) is compatible.
 - The bundled RUAccent ё dictionary is MIT (`app/src/main/assets/ru/LICENSE-ruaccent.txt`).
 
-## 5. Store listing draft
+## 5. Store listing
 
-**Title:**
-- EN (en-US listing): Book to Speech: offline TTS  (≤ 30 chars; or just "Book to Speech")
-- RU (default listing): Книга вслух
+Keywords worked in naturally (Play penalises keyword lists): text to speech / TTS, audiobook, read aloud,
+e-book reader, offline, voice reader, PDF/FB2/TXT; RU: озвучка книг, синтез речи, читалка, аудиокниги, чтение вслух,
+без интернета. Don't add "epub" until EPUB is supported; don't name competitors.
+
+**Title (≤ 30):**
+- EN (en-US): Book to Speech: Offline TTS
+- RU (ru-RU, default): Книга вслух: озвучка офлайн
 
 **Short description (≤ 80):**
-- EN: Listen to your TXT, FB2 and PDF books. Natural voices, fully offline.
-- RU: Слушайте свои книги TXT, FB2 и PDF. Естественные голоса, без интернета.
+- EN: Text to speech book reader: listen to TXT, FB2, PDF as audiobooks offline
+- RU: Озвучка книг TXT, FB2, PDF: читалка вслух и синтез речи без интернета
 
 **Full description (EN):**
-Book to Speech turns your own e-books into audiobooks right on your phone, with no internet connection and no account.
+Book to Speech is an offline text to speech (TTS) reader that turns your own e-books into audiobooks right on your phone. No internet, no account, no ads.
 
-• Opens TXT (any encoding), FB2 / FB2.ZIP and PDF books
-• Natural neural voices that run entirely on your device: Supertonic (31 languages), Kokoro (English) and Piper
-• English, Russian, Ukrainian, German, French, Spanish, Italian, Polish and more
-• Remembers your place in every book; tap any sentence to start reading from it, and the current sentence is highlighted
-• Keeps reading with the screen off; control playback from the notification, lock screen or headphones
-• Adjustable speed and chapter navigation
-• Export a whole book to audio files (one per chapter) to listen in any player
-• Choose a voice per language or per book, and preview voices before downloading
-• Russian: restores «ё» and improves stress for correct pronunciation
-• No ads, no tracking, open source
+Open a TXT, FB2 or PDF book and the app reads it aloud with natural neural voices that run entirely on your device. Listen while commuting, driving, working out or resting your eyes.
 
-Each voice is downloaded once (20–350 MB). After that, everything works offline, even in airplane mode.
+📚 BOOKS AND DOCUMENTS
+• TXT in any encoding, FB2 / FB2.ZIP and PDF
+• Chapters from the table of contents, PDF bookmarks or headings
+• Remembers your reading position in every book
+• Tap any sentence to start reading aloud from it; the current sentence is highlighted
+
+🎧 AUDIOBOOK PLAYER
+• Keeps reading in the background with the screen off
+• Play / pause and skip chapters from the notification, lock screen, headphones or Bluetooth
+• Adjustable reading speed
+• Export a book or a single chapter to audio files (M4A, one per chapter) and listen in any music or audiobook player
+
+🗣 NATURAL OFFLINE VOICES
+• Supertonic: natural speech in 31 languages, several speakers
+• Kokoro: high-quality English voices
+• Piper: lightweight voices for older phones
+• English, Russian, Ukrainian, German, French, Spanish, Italian, Polish and many more
+• Language is detected automatically; choose a default voice per language or a voice per book
+• Preview voices before downloading; import your own sherpa-onnx voice models
+• Russian: restores «ё» and corrects word stress for accurate pronunciation
+
+🔒 PRIVATE BY DESIGN
+• Text-to-speech runs 100% on your device; your books never leave the phone
+• No ads, no tracking, no analytics, no sign-up
+• Free and open source
+
+Each voice is downloaded once (20–350 MB). After that the reader works fully offline, even in airplane mode.
+
+Book to Speech is a simple way to listen to books, articles and documents hands-free: a read-aloud app, e-book reader and offline voice reader in one.
 
 **Full description (RU):**
-«Книга вслух» превращает ваши электронные книги в аудиокнигу прямо на телефоне — без интернета и без регистрации.
+«Книга вслух» — офлайн-читалка с синтезом речи (TTS), которая превращает ваши электронные книги в аудиокниги прямо на телефоне. Без интернета, без регистрации и без рекламы.
 
-• Открывает TXT (любая кодировка), FB2 / FB2.ZIP и PDF
-• Естественные нейросетевые голоса работают полностью на устройстве: Supertonic (31 язык), Kokoro (английский), Piper
-• Русский, английский, украинский, немецкий, французский, испанский, итальянский, польский и другие
-• Запоминает место; нажмите на любое предложение, чтобы читать с него; текущее предложение подсвечивается
-• Читает с выключенным экраном; управление из уведомления, с экрана блокировки и наушников
-• Экспорт книги в аудиофайлы (по файлу на главу)
-• Для русского восстанавливается «ё» для правильного произношения
-• Без рекламы и слежки, открытый исходный код
+Откройте книгу TXT, FB2 или PDF — приложение прочитает её вслух естественными нейросетевыми голосами, которые работают полностью на устройстве. Слушайте книги в дороге, за рулём, на тренировке или когда устали глаза.
 
-Голоса скачиваются один раз (20–350 МБ); после этого всё работает офлайн.
+📚 КНИГИ И ДОКУМЕНТЫ
+• TXT в любой кодировке, FB2 / FB2.ZIP и PDF
+• Главы из оглавления, закладок PDF или заголовков
+• Запоминает место чтения в каждой книге
+• Нажмите на любое предложение, чтобы начать чтение вслух с него; текущее предложение подсвечивается
+
+🎧 ПЛЕЕР АУДИОКНИГ
+• Читает в фоне с выключенным экраном
+• Пауза и переход по главам из уведомления, с экрана блокировки, наушников и Bluetooth
+• Регулировка скорости чтения
+• Экспорт книги или отдельной главы в аудиофайлы (M4A, по файлу на главу) — слушайте в любом плеере
+
+🗣 ЕСТЕСТВЕННЫЕ ГОЛОСА БЕЗ ИНТЕРНЕТА
+• Supertonic: естественная речь на 31 языке, несколько дикторов
+• Kokoro: качественные английские голоса
+• Piper: лёгкие голоса для слабых телефонов
+• Русский, английский, украинский, немецкий, французский, испанский, итальянский, польский и многие другие
+• Язык книги определяется автоматически; голос по умолчанию для языка или свой голос для книги
+• Прослушивание голоса перед загрузкой; импорт своих моделей sherpa-onnx
+• Русский язык: восстановление буквы «ё» и правильные ударения для точного произношения
+
+🔒 ПРИВАТНОСТЬ
+• Озвучка текста работает на 100% на устройстве; книги не покидают телефон
+• Без рекламы, слежки, аналитики и регистрации
+• Бесплатно и с открытым исходным кодом
+
+Каждый голос скачивается один раз (20–350 МБ). После этого читалка работает полностью офлайн, даже в режиме полёта.
+
+«Книга вслух» — простой способ слушать книги, статьи и документы: озвучка книг, чтение вслух, читалка и голосовой синтезатор речи в одном приложении.
