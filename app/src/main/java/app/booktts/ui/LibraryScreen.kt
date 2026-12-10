@@ -19,8 +19,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -71,6 +77,7 @@ fun LibraryScreen(
     var importing by remember { mutableStateOf(false) }
     var toDelete by remember { mutableStateOf<Book?>(null) }
     var showAbout by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
 
     fun import(uri: Uri) {
         importing = true
@@ -109,11 +116,35 @@ fun LibraryScreen(
                 title = { Text(stringResource(R.string.library)) },
                 windowInsets = appBarInsets,
                 actions = {
-                    IconButton(onClick = { showAbout = true }) {
-                        Icon(Icons.Default.Info, contentDescription = stringResource(R.string.about))
-                    }
                     IconButton(onClick = onVoices) {
                         Icon(AppIcons.RecordVoiceOver, contentDescription = stringResource(R.string.voices))
+                    }
+                    Box {
+                        IconButton(onClick = { menu = true }) {
+                            Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more))
+                        }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.rate_app)) },
+                                leadingIcon = { Icon(Icons.Default.Star, null) },
+                                onClick = { menu = false; context.openStoreListing() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.share_app)) },
+                                leadingIcon = { Icon(Icons.Default.Share, null) },
+                                onClick = { menu = false; context.shareApp() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.send_feedback)) },
+                                leadingIcon = { Icon(Icons.Default.Email, null) },
+                                onClick = { menu = false; context.openFeedback() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.about)) },
+                                leadingIcon = { Icon(Icons.Default.Info, null) },
+                                onClick = { menu = false; showAbout = true },
+                            )
+                        }
                     }
                 },
             )

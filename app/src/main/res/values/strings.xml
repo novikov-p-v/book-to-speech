@@ -72,4 +72,9 @@
     <string name="privacy_policy">Privacy policy</string>
     <string name="about_components">Open-source components</string>
     <string name="about_voices">Installed voices</string>
+    <string name="more">More options</string>
+    <string name="rate_app">Rate the app</string>
+    <string name="share_app">Share the app</string>
+    <string name="send_feedback">Send feedback</string>
+    <string name="share_text">Book to Speech reads your TXT, FB2 and PDF books aloud with natural voices, fully offline: %1$s</string>
 </resources>

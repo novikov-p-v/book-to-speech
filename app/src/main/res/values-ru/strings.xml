@@ -74,4 +74,9 @@
     <string name="privacy_policy">Политика конфиденциальности</string>
     <string name="about_components">Открытые компоненты</string>
     <string name="about_voices">Установленные голоса</string>
+    <string name="more">Ещё</string>
+    <string name="rate_app">Оценить приложение</string>
+    <string name="share_app">Поделиться приложением</string>
+    <string name="send_feedback">Обратная связь</string>
+    <string name="share_text">«Книга вслух» читает ваши книги TXT, FB2 и PDF естественными голосами, без интернета: %1$s</string>
 </resources>
