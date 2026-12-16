@@ -12,14 +12,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.booktts.R
-import app.booktts.container
+import app.booktts.voice.CatalogModel
+import app.booktts.voice.InstalledModel
 
 const val SOURCE_URL = "https://github.com/novikov-p-v/book-to-speech"
 const val PRIVACY_URL = "$SOURCE_URL/blob/main/PRIVACY.md"
@@ -39,9 +38,12 @@ private val components = listOf(
 )
 
 @Composable
-fun AboutDialog(onDismiss: () -> Unit) {
+fun AboutDialog(
+    installedVoices: List<InstalledModel>,
+    catalog: List<CatalogModel>,
+    onDismiss: () -> Unit,
+) {
     val context = LocalContext.current
-    val installed by context.container.voices.installed.collectAsStateWithLifecycle()
     val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
 
     AlertDialog(
@@ -63,10 +65,9 @@ fun AboutDialog(onDismiss: () -> Unit) {
                 Section(stringResource(R.string.about_components))
                 components.forEach { (name, lic) -> Text("$name — $lic", style = MaterialTheme.typography.bodySmall) }
 
-                if (installed.isNotEmpty()) {
+                if (installedVoices.isNotEmpty()) {
                     Section(stringResource(R.string.about_voices))
-                    val catalog = context.container.voices.catalog
-                    installed.forEach { m ->
+                    installedVoices.forEach { m ->
                         // models installed before licences were recorded: take them from the catalog
                         val cat = catalog.firstOrNull { it.id == m.id }
                         val details = listOf(m.meta.license.ifEmpty { cat?.license.orEmpty() }, m.meta.credit.ifEmpty { cat?.credit.orEmpty() }).filter { it.isNotEmpty() }.joinToString(". ")

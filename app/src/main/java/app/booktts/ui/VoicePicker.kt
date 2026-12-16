@@ -24,12 +24,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import app.booktts.R
-import app.booktts.container
 import app.booktts.voice.Voice
 import app.booktts.voice.VoiceRef
 import app.booktts.voice.languageName
@@ -45,15 +44,15 @@ fun VoicePickerDialog(
     autoLabel: String?,
     onPick: (Voice?) -> Unit,
     onDismiss: () -> Unit,
+    vm: VoicePickerViewModel = viewModel(),
 ) {
-    val c = LocalContext.current.container
-    val installed by c.voices.installed.collectAsStateWithLifecycle()
-    val options = remember(installed, lang) { c.voices.voicesFor(lang) }
-    val active by c.preview.active.collectAsStateWithLifecycle()
+    val installed by vm.installedVoices.collectAsStateWithLifecycle()
+    val options = remember(installed, lang) { vm.voicesFor(lang) }
+    val active by vm.preview.active.collectAsStateWithLifecycle()
 
     DisposableEffect(Unit) {
-        c.playback.pause()
-        onDispose { c.preview.stop() }
+        vm.pausePlayback()
+        onDispose { vm.preview.stop() }
     }
 
     AlertDialog(
@@ -70,12 +69,12 @@ fun VoicePickerDialog(
                         }
                     }
                     items(options, key = { it.ref.encode() }) { v ->
-                        val key = c.preview.keyOf(v, lang)
+                        val key = vm.preview.keyOf(v, lang)
                         OptionRow(
                             label = v.label,
                             selected = selected == v.ref,
                             previewing = active == key,
-                            onPreview = { if (active == key) c.preview.stop() else c.preview.play(v, lang) },
+                            onPreview = { if (active == key) vm.preview.stop() else vm.preview.play(v, lang) },
                         ) { onPick(v) }
                     }
                 }

@@ -5,6 +5,8 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import app.booktts.data.Book
 import app.booktts.data.Settings
+import dagger.hilt.android.qualifiers.ApplicationContext
+import jakarta.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,6 +20,7 @@ import java.io.BufferedInputStream
 import java.io.File
 import java.io.InputStream
 import java.util.Locale
+import javax.inject.Inject
 
 /** Model families supported by the engine. */
 object ModelType {
@@ -106,7 +109,11 @@ fun languageName(code: String): String {
     return if (name.isEmpty() || name == code) code else name.replaceFirstChar { it.titlecase(loc) }
 }
 
-class VoiceRepository(private val context: Context, private val settings: Settings) {
+@Singleton
+class VoiceRepository @Inject constructor(
+    @param:ApplicationContext private val context: Context,
+    private val settings: Settings
+) {
     val modelsDir = File(context.filesDir, "models").apply { mkdirs() }
 
     val catalog: List<CatalogModel> by lazy {

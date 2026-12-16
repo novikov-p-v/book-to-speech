@@ -50,12 +50,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import app.booktts.R
-import app.booktts.container
 import app.booktts.data.Book
 import app.booktts.voice.languageName
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -67,26 +68,27 @@ fun LibraryScreen(
     pendingImport: MutableStateFlow<Uri?>,
     onOpen: (String) -> Unit,
     onVoices: () -> Unit,
+    vm: LibraryViewModel = viewModel()
 ) {
     val context = LocalContext.current
-    val c = context.container
-    val books by c.library.books.collectAsStateWithLifecycle()
-    val installedVoices by c.voices.installed.collectAsStateWithLifecycle()
+    val books by vm.books.collectAsStateWithLifecycle()
+    val installedVoices by vm.installedVoices.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var importing by remember { mutableStateOf(false) }
     var toDelete by remember { mutableStateOf<Book?>(null) }
     var showAbout by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
+    val resources = LocalResources.current
 
     fun import(uri: Uri) {
         importing = true
         scope.launch {
             try {
-                val book = c.library.import(uri)
+                val book = vm.import(uri)
                 onOpen(book.id)
             } catch (e: Exception) {
-                snackbar.showSnackbar(context.getString(R.string.import_failed, e.message ?: e.javaClass.simpleName))
+                snackbar.showSnackbar(resources.getString(R.string.import_failed, e.message ?: e.javaClass.simpleName))
             } finally {
                 importing = false
             }
@@ -186,7 +188,11 @@ fun LibraryScreen(
         }
     }
 
-    if (showAbout) AboutDialog(onDismiss = { showAbout = false })
+    if (showAbout) AboutDialog(
+        installedVoices = installedVoices,
+        catalog = vm.catalog,
+        onDismiss = { showAbout = false },
+    )
 
     toDelete?.let { book ->
         AlertDialog(
@@ -195,8 +201,8 @@ fun LibraryScreen(
             text = { Text(book.title) },
             confirmButton = {
                 TextButton(onClick = {
-                    c.playback.close(book.id)
-                    c.library.delete(book.id)
+                    vm.playback.close(book.id)
+                    vm.library.delete(book.id)
                     toDelete = null
                 }) { Text(stringResource(R.string.delete)) }
             },

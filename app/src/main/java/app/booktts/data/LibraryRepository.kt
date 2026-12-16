@@ -5,6 +5,9 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Xml
 import app.booktts.parse.BookParsers
+import dagger.hilt.android.qualifiers.ApplicationContext
+import jakarta.inject.Inject
+import jakarta.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,7 +18,11 @@ import java.io.File
 import java.util.UUID
 
 /** Book library stored as JSON files in app-private storage. */
-class LibraryRepository(private val context: Context) {
+@Singleton
+class LibraryRepository
+    @Inject constructor(
+        @param:ApplicationContext private val context: Context
+    ) {
     private val dir = File(context.filesDir, "books").apply { mkdirs() }
     private val indexFile = File(dir, "library.json")
     private val json = Json { ignoreUnknownKeys = true }

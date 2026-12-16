@@ -1,10 +1,16 @@
 package app.booktts.data
 
 import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
+import jakarta.inject.Inject
+import jakarta.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-class Settings(context: Context) {
+@Singleton
+class Settings @Inject constructor(
+    @ApplicationContext context: Context
+) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     private val _speed = MutableStateFlow(prefs.getFloat("speed", 1.0f))

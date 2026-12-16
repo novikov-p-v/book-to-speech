@@ -3,6 +3,9 @@ package app.booktts.voice
 import android.content.Context
 import android.util.Log
 import app.booktts.data.Settings
+import dagger.hilt.android.qualifiers.ApplicationContext
+import jakarta.inject.Inject
+import jakarta.inject.Singleton
 import java.io.File
 import java.util.zip.GZIPInputStream
 
@@ -20,7 +23,12 @@ import java.util.zip.GZIPInputStream
  * the improved ru_dict and points every model at it. Models themselves are never modified. Changing the
  * setting takes effect after an app restart (espeak is already initialised).
  */
-class EspeakDataPatch(private val context: Context, private val settings: Settings) {
+@Singleton
+class EspeakDataPatch
+    @Inject constructor (
+        @param:ApplicationContext private val context: Context,
+        private val settings: Settings
+    ) {
 
     private val shared = File(context.filesDir, "espeak-ng-data")
 

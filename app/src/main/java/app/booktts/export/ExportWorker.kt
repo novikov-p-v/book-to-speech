@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.documentfile.provider.DocumentFile
+import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
@@ -15,8 +16,14 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import app.booktts.BookTtsApp
 import app.booktts.R
-import app.booktts.container
+import app.booktts.data.LibraryRepository
+import app.booktts.data.Settings
+import app.booktts.text.SpeechTextPreparer
 import app.booktts.tts.TtsEngine
+import app.booktts.voice.EspeakDataPatch
+import app.booktts.voice.VoiceRepository
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedInject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -26,16 +33,24 @@ import java.io.File
  * Converts a book (or selected chapters) into one .m4a file per chapter inside a user-chosen folder.
  * Already exported chapters are skipped, so a cancelled export can be resumed.
  */
-class ExportWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+@HiltWorker
+class ExportWorker @AssistedInject constructor(
+    @Assisted context: Context,
+    @Assisted params: WorkerParameters,
+    private val library: LibraryRepository,
+    private val voices: VoiceRepository,
+    private val settings: Settings,
+    private val speechText: SpeechTextPreparer,
+    private val espeakPatch: EspeakDataPatch,
+) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result = withContext(Dispatchers.Default) {
-        val c = applicationContext.container
         val bookId = inputData.getString(KEY_BOOK) ?: return@withContext Result.failure()
         val tree = inputData.getString(KEY_TREE)?.let(Uri::parse) ?: return@withContext Result.failure()
-        val book = c.library.get(bookId) ?: return@withContext Result.failure(workDataOf(KEY_ERROR to "Book not found"))
-        val voice = c.voices.voiceFor(book)
+        val book = library.get(bookId) ?: return@withContext Result.failure(workDataOf(KEY_ERROR to "Book not found"))
+        val voice = voices.voiceFor(book)
             ?: return@withContext Result.failure(workDataOf(KEY_ERROR to "No voice installed for ${book.lang}"))
-        val content = c.library.loadContent(bookId)
+        val content = library.loadContent(bookId)
 
         val root = DocumentFile.fromTreeUri(applicationContext, tree)
             ?: return@withContext Result.failure(workDataOf(KEY_ERROR to "Folder not accessible"))
@@ -50,10 +65,10 @@ class ExportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val total = selected.size
         try {
             setForeground(foregroundInfo(book.title, 0, total))
-            engine.load(voice, c.settings.threadsFor(voice.model.type), c.espeakPatch.dataDirFor(voice.model))
-            val speed = c.settings.speed
+            engine.load(voice, settings.threadsFor(voice.model.type), espeakPatch.dataDirFor(voice.model))
+            val speed = settings.speed
             val sr = engine.sampleRate
-            val pauseFrames = sr * c.settings.paragraphPauseMs / 1000
+            val pauseFrames = sr * settings.paragraphPauseMs / 1000
             val gapFrames = sr * 120 / 1000
 
             for ((n, i) in selected.withIndex()) {
@@ -71,8 +86,8 @@ class ExportWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                     for (ci in content.chapterRange(i)) {
                         coroutineContext.ensureActive()
                         val chunk = content.chunks[ci]
-                        val text = c.speechText.prepare(chunk.text, book.lang)
-                        val pcm = engine.generate(text, voice.sid, speed, book.lang, c.settings.qualitySteps)
+                        val text = speechText.prepare(chunk.text, book.lang)
+                        val pcm = engine.generate(text, voice.sid, speed, book.lang, settings.qualitySteps)
                         val gap = if (chunk.paragraphEnd || chunk.heading) pauseFrames else gapFrames
                         encoder.write(pcm.copyOf(pcm.size + gap))
                     }

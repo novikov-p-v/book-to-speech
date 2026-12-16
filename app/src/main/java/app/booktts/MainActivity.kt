@@ -16,8 +16,10 @@ import app.booktts.playback.PlaybackService
 import app.booktts.ui.AppRoot
 import app.booktts.ui.AppTheme
 import com.google.common.util.concurrent.ListenableFuture
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableStateFlow
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private var controllerFuture: ListenableFuture<MediaController>? = null
 

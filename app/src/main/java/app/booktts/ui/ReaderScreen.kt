@@ -74,10 +74,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import app.booktts.R
-import app.booktts.container
 import app.booktts.data.BookContent
 import app.booktts.export.ExportWorker
 import app.booktts.playback.PlaybackController
@@ -88,15 +88,19 @@ private val speeds = listOf(0.8f, 1.0f, 1.2f, 1.4f, 1.6f, 1.8f, 2.0f)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReaderScreen(bookId: String, onBack: () -> Unit, onVoices: () -> Unit) {
+fun ReaderScreen(
+    bookId: String,
+    onBack: () -> Unit,
+    onVoices: () -> Unit,
+    vm: ReaderViewModel = viewModel(),
+) {
     val context = LocalContext.current
-    val c = context.container
-    val pc = c.playback
+    val pc = vm.playback
     LaunchedEffect(bookId) { pc.open(bookId) }
 
     val s by pc.state.collectAsStateWithLifecycle()
-    val speed by c.settings.speedFlow.collectAsStateWithLifecycle()
-    val installed by c.voices.installed.collectAsStateWithLifecycle()
+    val speed by vm.speed.collectAsStateWithLifecycle()
+    val installed by vm.installedVoices.collectAsStateWithLifecycle()
     LaunchedEffect(installed) { pc.refreshVoice() }
 
     val book = s.book?.takeIf { it.id == bookId }
@@ -237,7 +241,7 @@ fun ReaderScreen(bookId: String, onBack: () -> Unit, onVoices: () -> Unit) {
         )
     }
     if (showVoices && book != null) {
-        val def = c.voices.defaultFor(book.lang)
+        val def = vm.defaultVoiceFor(book.lang)
         VoicePickerDialog(
             lang = book.lang,
             selected = book.voiceId?.let(VoiceRef::decode),

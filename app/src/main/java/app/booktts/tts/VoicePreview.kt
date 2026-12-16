@@ -8,6 +8,8 @@ import app.booktts.data.Settings
 import app.booktts.text.SpeechTextPreparer
 import app.booktts.voice.EspeakDataPatch
 import app.booktts.voice.Voice
+import jakarta.inject.Inject
+import jakarta.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,7 +24,10 @@ import kotlinx.coroutines.launch
 import kotlin.coroutines.coroutineContext
 
 /** Plays a short sample sentence with a given voice, so voices can be compared. */
-class VoicePreview(private val settings: Settings, private val speechText: SpeechTextPreparer,
+@Singleton
+class VoicePreview @Inject constructor(
+    private val settings: Settings,
+    private val speechText: SpeechTextPreparer,
     private val espeakPatch: EspeakDataPatch,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

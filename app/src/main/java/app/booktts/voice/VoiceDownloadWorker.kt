@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.hilt.work.HiltWorker
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -16,16 +17,21 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import app.booktts.BookTtsApp
 import app.booktts.R
-import app.booktts.container
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedInject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Downloads a voice archive once, verifies its SHA-256 and extracts it. The only network use in the app. */
-class VoiceDownloadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+@HiltWorker
+class VoiceDownloadWorker @AssistedInject constructor(
+    @Assisted context: Context,
+    @Assisted params: WorkerParameters,
+    private val voices: VoiceRepository,
+) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        val voices = applicationContext.container.voices
         val id = inputData.getString(KEY_ID) ?: return@withContext Result.failure()
         val voice = voices.catalog.firstOrNull { it.id == id } ?: return@withContext Result.failure()
         val tmp = File(applicationContext.cacheDir, "$id.tar.bz2")
@@ -65,7 +71,7 @@ class VoiceDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
             .setOnlyAlertOnce(true)
             .setProgress(100, pct.coerceAtLeast(0), pct < 0)
             .build()
-        val notifId = 1000 + (inputData.getString(KEY_ID)?.hashCode() ?: 0) % 1000
+        val notifId = 1000 + inputData.getString(KEY_ID).hashCode() % 1000
         return if (Build.VERSION.SDK_INT >= 29) {
             ForegroundInfo(notifId, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         } else {

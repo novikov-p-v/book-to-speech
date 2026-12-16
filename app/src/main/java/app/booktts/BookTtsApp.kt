@@ -3,34 +3,26 @@ package app.booktts
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.content.Context
-import app.booktts.data.LibraryRepository
-import app.booktts.data.Settings
-import app.booktts.playback.PlaybackController
-import app.booktts.tts.VoicePreview
-import app.booktts.text.SpeechTextPreparer
-import app.booktts.voice.EspeakDataPatch
-import app.booktts.voice.VoiceRepository
+import androidx.hilt.work.HiltWorkerFactory
+import androidx.work.Configuration
+import androidx.work.WorkManager
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import dagger.hilt.android.HiltAndroidApp
+import jakarta.inject.Inject
 
-class AppContainer(context: Context) {
-    val settings = Settings(context)
-    val library = LibraryRepository(context)
-    val voices = VoiceRepository(context, settings)
-    val speechText = SpeechTextPreparer(context, settings)
-    val espeakPatch = EspeakDataPatch(context, settings)
-    val playback = PlaybackController(context, library, voices, settings, speechText, espeakPatch)
-    val preview = VoicePreview(settings, speechText, espeakPatch)
-}
+@HiltAndroidApp
+class BookTtsApp : Application(), Configuration.Provider {
+    @Inject lateinit var workerFactory: HiltWorkerFactory
 
-class BookTtsApp : Application() {
-    lateinit var container: AppContainer
-        private set
+    /** Lets WorkManager create workers with injected dependencies. */
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
 
     override fun onCreate() {
         super.onCreate()
+        // Start WorkManager now so work interrupted by a force-stop is rescheduled. Needs the injected workerFactory.
+        WorkManager.getInstance(this)
         PDFBoxResourceLoader.init(this)
-        container = AppContainer(this)
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL_WORK, getString(R.string.channel_work), NotificationManager.IMPORTANCE_LOW),
         )
@@ -40,5 +32,3 @@ class BookTtsApp : Application() {
         const val CHANNEL_WORK = "work"
     }
 }
-
-val Context.container: AppContainer get() = (applicationContext as BookTtsApp).container

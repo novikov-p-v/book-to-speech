@@ -20,6 +20,9 @@ import app.booktts.tts.TtsEngine
 import app.booktts.text.SpeechTextPreparer
 import app.booktts.voice.EspeakDataPatch
 import app.booktts.voice.VoiceRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
+import jakarta.inject.Inject
+import jakarta.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -56,13 +59,15 @@ data class PlaybackState(
  * Owns the reading session: synthesizes chunks ahead of time on a background coroutine
  * and streams them to an AudioTrack. UI and the media session both drive this object.
  */
-class PlaybackController(
-    private val context: Context,
-    private val library: LibraryRepository,
-    private val voices: VoiceRepository,
-    private val settings: Settings,
-    private val speechText: SpeechTextPreparer,
-    private val espeakPatch: EspeakDataPatch,
+@Singleton
+class PlaybackController
+    @Inject constructor(
+        @param:ApplicationContext private val context: Context,
+        private val library: LibraryRepository,
+        private val voices: VoiceRepository,
+        private val settings: Settings,
+        private val speechText: SpeechTextPreparer,
+        private val espeakPatch: EspeakDataPatch,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val engine = TtsEngine()

@@ -7,16 +7,21 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import app.booktts.MainActivity
-import app.booktts.container
+import app.booktts.data.Settings
+import dagger.hilt.android.AndroidEntryPoint
+import jakarta.inject.Inject
 
 /** Foreground media service: keeps reading when the app is in background / screen is off. */
 @OptIn(UnstableApi::class)
+@AndroidEntryPoint
 class PlaybackService : MediaSessionService() {
+    @Inject lateinit var playback: PlaybackController
+    @Inject lateinit var settings: Settings
     private var session: MediaSession? = null
 
     override fun onCreate() {
         super.onCreate()
-        val player = TtsPlayer(container.playback, container.settings, mainLooper)
+        val player = TtsPlayer(playback, settings, mainLooper)
         val activity = PendingIntent.getActivity(
             this, 0,
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),

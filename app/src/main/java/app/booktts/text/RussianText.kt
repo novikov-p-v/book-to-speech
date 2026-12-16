@@ -3,10 +3,18 @@ package app.booktts.text
 import android.content.Context
 import android.util.Log
 import app.booktts.data.Settings
+import dagger.hilt.android.qualifiers.ApplicationContext
+import jakarta.inject.Inject
+import jakarta.inject.Singleton
 import java.io.File
 
 /** Language-specific text fixes applied right before synthesis (the displayed text is unchanged). */
-class SpeechTextPreparer(private val context: Context, private val settings: Settings) {
+@Singleton
+class SpeechTextPreparer
+    @Inject constructor (
+        @param:ApplicationContext private val context: Context,
+        private val settings: Settings
+    ) {
     @Volatile
     private var yo: RussianYo? = null
     private var yoFailed = false

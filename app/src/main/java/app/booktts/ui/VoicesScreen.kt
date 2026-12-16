@@ -46,10 +46,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import android.content.pm.ApplicationInfo
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import app.booktts.R
-import app.booktts.container
+import app.booktts.data.Settings
 import app.booktts.voice.CatalogModel
 import app.booktts.voice.ModelType
 import app.booktts.voice.VoiceDownloadWorker
@@ -58,13 +59,12 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VoicesScreen(onBack: () -> Unit) {
+fun VoicesScreen(onBack: () -> Unit, vm: VoicesViewModel = viewModel()) {
     val context = LocalContext.current
-    val c = context.container
-    val installed by c.voices.installed.collectAsStateWithLifecycle()
-    val defaults by c.settings.defaultVoices.collectAsStateWithLifecycle()
-    val books by c.library.books.collectAsStateWithLifecycle()
-    val steps by c.settings.qualityStepsFlow.collectAsStateWithLifecycle()
+    val installed by vm.installedVoices.collectAsStateWithLifecycle()
+    val defaults by vm.settings.defaultVoices.collectAsStateWithLifecycle()
+    val books by vm.books.collectAsStateWithLifecycle()
+    val steps by vm.settings.qualityStepsFlow.collectAsStateWithLifecycle()
     val works by remember {
         WorkManager.getInstance(context).getWorkInfosByTagFlow(VoiceDownloadWorker.TAG)
     }.collectAsStateWithLifecycle(emptyList())
@@ -73,12 +73,11 @@ fun VoicesScreen(onBack: () -> Unit) {
     var importing by remember { mutableStateOf(false) }
     var pickLang by remember { mutableStateOf<String?>(null) }
 
-    DisposableEffect(Unit) { onDispose { c.preview.close() } }
+    DisposableEffect(Unit) { onDispose { vm.preview.close() } }
 
     LaunchedEffect(works) {
         if (works.any { it.state == WorkInfo.State.SUCCEEDED }) {
-            c.voices.refresh()
-            c.playback.refreshVoice()
+            vm.refresh()
         }
     }
 
@@ -87,7 +86,7 @@ fun VoicesScreen(onBack: () -> Unit) {
             importing = true
             scope.launch {
                 try {
-                    c.voices.importArchive(uri)
+                    vm.importArchive(uri)
                 } catch (e: Exception) {
                     snackbar.showSnackbar(context.getString(R.string.import_failed, e.message ?: ""))
                 } finally {
@@ -103,9 +102,9 @@ fun VoicesScreen(onBack: () -> Unit) {
         (listOf("ru", "en") + books.map { it.lang } + installed.filter { it.meta.langs.size == 1 }.flatMap { it.meta.langs })
             .distinct().filter { it in covered }
     }
-    val catalogIds = c.voices.catalog.map { it.id }.toSet()
-    val featured = c.voices.catalog.filter { it.type != ModelType.VITS }
-    val piperByLang = c.voices.catalog.filter { it.type == ModelType.VITS }.groupBy { it.langs.first() }.toList()
+    val catalogIds = vm.catalog.map { it.id }.toSet()
+    val featured = vm.catalog.filter { it.type != ModelType.VITS }
+    val piperByLang = vm.catalog.filter { it.type == ModelType.VITS }.groupBy { it.langs.first() }.toList()
         .sortedWith(compareBy({ listOf("ru", "en").indexOf(it.first).let { i -> if (i < 0) 99 else i } }, { it.first }))
     val imported = installed.filter { it.id !in catalogIds }
 
@@ -141,7 +140,7 @@ fun VoicesScreen(onBack: () -> Unit) {
             if (defaultLangs.isNotEmpty()) {
                 item { SectionHeader(stringResource(R.string.default_voices)) }
                 items(defaultLangs, key = { "d_$it" }) { lang ->
-                    val current = defaults.let { c.voices.defaultFor(lang) } // re-read when defaults change
+                    val current = defaults.let { vm.defaultVoiceFor(lang) } // re-read when defaults change
                     Column(
                         Modifier.fillMaxWidth().clickable { pickLang = lang }.padding(horizontal = 16.dp, vertical = 10.dp),
                     ) {
@@ -157,13 +156,13 @@ fun VoicesScreen(onBack: () -> Unit) {
 
             item {
                 SectionHeader(stringResource(R.string.ru_pronunciation))
-                YoRow()
-                if (c.espeakPatch.available) StressDictRow()
+                YoRow(vm.settings)
+                if (vm.stressDictAvailable) StressDictRow(vm.settings)
             }
 
             val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
             if (debuggable && defaultLangs.isNotEmpty()) {
-                item { CustomTextRow(defaultLangs) }
+                item { CustomTextRow(vm, defaultLangs) }
             }
 
             if (installed.any { it.type == ModelType.SUPERTONIC }) {
@@ -174,7 +173,7 @@ fun VoicesScreen(onBack: () -> Unit) {
                         opts.forEachIndexed { i, (n, label) ->
                             SegmentedButton(
                                 selected = steps == n,
-                                onClick = { c.settings.qualitySteps = n },
+                                onClick = { vm.settings.qualitySteps = n },
                                 shape = SegmentedButtonDefaults.itemShape(i, opts.size),
                             ) { Text(stringResource(label)) }
                         }
@@ -189,11 +188,11 @@ fun VoicesScreen(onBack: () -> Unit) {
             }
 
             item { SectionHeader(stringResource(R.string.best_quality_models)) }
-            items(featured, key = { it.id }) { m -> ModelRow(m, installed.any { it.id == m.id }, works) }
+            items(featured, key = { it.id }) { m -> ModelRow(m, installed.any { it.id == m.id }, works, onDelete = { vm.delete(m.id) }) }
 
             for ((lang, models) in piperByLang) {
                 item(key = "h_$lang") { SectionHeader("Piper — ${languageName(lang)}") }
-                items(models, key = { it.id }) { m -> ModelRow(m, installed.any { it.id == m.id }, works) }
+                items(models, key = { it.id }) { m -> ModelRow(m, installed.any { it.id == m.id }, works, onDelete = { vm.delete(m.id) }) }
             }
 
             if (imported.isNotEmpty()) {
@@ -201,7 +200,7 @@ fun VoicesScreen(onBack: () -> Unit) {
                 items(imported, key = { it.id }) { m ->
                     Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(m.name, Modifier.weight(1f))
-                        IconButton(onClick = { c.voices.delete(m.id); c.playback.refreshVoice() }) {
+                        IconButton(onClick = { vm.delete(m.id) }) {
                             Icon(Icons.Default.Delete, stringResource(R.string.delete))
                         }
                     }
@@ -213,11 +212,10 @@ fun VoicesScreen(onBack: () -> Unit) {
     pickLang?.let { lang ->
         VoicePickerDialog(
             lang = lang,
-            selected = c.voices.defaultFor(lang)?.ref,
+            selected = vm.defaultVoiceFor(lang)?.ref,
             autoLabel = null,
             onPick = { v ->
-                if (v != null) c.settings.setDefaultVoice(lang, v.ref.encode())
-                c.playback.refreshVoice()
+                if (v != null) vm.setDefaultVoice(lang, v)
                 pickLang = null
             },
             onDismiss = { pickLang = null },
@@ -236,9 +234,8 @@ private fun SectionHeader(text: String) {
 }
 
 @Composable
-private fun ModelRow(m: CatalogModel, isInstalled: Boolean, works: List<WorkInfo>) {
+private fun ModelRow(m: CatalogModel, isInstalled: Boolean, works: List<WorkInfo>, onDelete: () -> Unit) {
     val context = LocalContext.current
-    val c = context.container
     val tag = VoiceDownloadWorker.tagFor(m.id)
     val work = works.firstOrNull { tag in it.tags && !it.state.isFinished }
     val failed = works.firstOrNull { tag in it.tags && it.state == WorkInfo.State.FAILED }
@@ -278,7 +275,7 @@ private fun ModelRow(m: CatalogModel, isInstalled: Boolean, works: List<WorkInfo
             work != null -> IconButton(onClick = { VoiceDownloadWorker.cancel(context, m.id) }) {
                 Icon(Icons.Default.Close, stringResource(R.string.cancel))
             }
-            isInstalled -> IconButton(onClick = { c.voices.delete(m.id); c.playback.refreshVoice() }) {
+            isInstalled -> IconButton(onClick = onDelete) {
                 Icon(Icons.Default.Delete, stringResource(R.string.delete))
             }
             else -> IconButton(onClick = { VoiceDownloadWorker.enqueue(context, m.id) }) {
@@ -291,12 +288,11 @@ private fun ModelRow(m: CatalogModel, isInstalled: Boolean, works: List<WorkInfo
 
 /** Debug builds only: speak any text with the default voice of a language, through the full speech pipeline. */
 @Composable
-private fun CustomTextRow(langs: List<String>) {
-    val c = LocalContext.current.container
-    val active by c.preview.active.collectAsStateWithLifecycle()
+private fun CustomTextRow(vm: VoicesViewModel, langs: List<String>) {
+    val active by vm.preview.active.collectAsStateWithLifecycle()
     var text by remember { mutableStateOf("") }
     var lang by remember { mutableStateOf(langs.first()) }
-    val voice = c.voices.defaultFor(lang)
+    val voice = vm.defaultVoiceFor(lang)
     SectionHeader("Speak custom text (debug)")
     if (langs.size > 1) {
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
@@ -317,10 +313,10 @@ private fun CustomTextRow(langs: List<String>) {
             label = { Text(voice?.label ?: "—") },
             maxLines = 4,
         )
-        val playing = voice != null && active == c.preview.keyOf(voice, lang)
+        val playing = voice != null && active == vm.preview.keyOf(voice, lang)
         IconButton(
             enabled = voice != null && text.isNotBlank(),
-            onClick = { if (playing) c.preview.stop() else c.preview.play(voice!!, lang, text) },
+            onClick = { if (playing) vm.preview.stop() else vm.preview.play(voice!!, lang, text) },
         ) {
             Icon(if (playing) AppIcons.Pause else Icons.Default.PlayArrow, stringResource(R.string.play))
         }
@@ -328,11 +324,10 @@ private fun CustomTextRow(langs: List<String>) {
 }
 
 @Composable
-private fun YoRow() {
-    val c = LocalContext.current.container
-    val enabled by c.settings.restoreYoFlow.collectAsStateWithLifecycle()
+private fun YoRow(settings: Settings) {
+    val enabled by settings.restoreYoFlow.collectAsStateWithLifecycle()
     Row(
-        Modifier.fillMaxWidth().clickable { c.settings.restoreYo = !enabled }.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+        Modifier.fillMaxWidth().clickable { settings.restoreYo = !enabled }.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -343,18 +338,17 @@ private fun YoRow() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Switch(checked = enabled, onCheckedChange = { c.settings.restoreYo = it })
+        Switch(checked = enabled, onCheckedChange = { settings.restoreYo = it })
     }
 }
 
 @Composable
-private fun StressDictRow() {
-    val c = LocalContext.current.container
-    val enabled by c.settings.ruStressDictFlow.collectAsStateWithLifecycle()
+private fun StressDictRow(settings: Settings) {
+    val enabled by settings.ruStressDictFlow.collectAsStateWithLifecycle()
     var changed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     fun set(v: Boolean) {
-        c.settings.ruStressDict = v
+        settings.ruStressDict = v
         changed = !changed
     }
     Row(
