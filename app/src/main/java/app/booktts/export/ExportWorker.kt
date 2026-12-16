@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.documentfile.provider.DocumentFile
 import androidx.hilt.work.HiltWorker
@@ -55,7 +56,10 @@ class ExportWorker @AssistedInject constructor(
         val root = DocumentFile.fromTreeUri(applicationContext, tree)
             ?: return@withContext Result.failure(workDataOf(KEY_ERROR to "Folder not accessible"))
         val folderName = sanitize(book.title)
-        val folder = root.findFile(folderName)?.takeIf { it.isDirectory } ?: root.createDirectory(folderName)
+        // The picker reopens in the last used folder, often this book's own: use it instead of nesting another one.
+        val folder = root.takeIf { it.name == folderName }
+            ?: root.findFile(folderName)?.takeIf { it.isDirectory }
+            ?: root.createDirectory(folderName)
             ?: return@withContext Result.failure(workDataOf(KEY_ERROR to "Cannot create folder"))
 
         val selected = inputData.getIntArray(KEY_CHAPTERS)
@@ -64,48 +68,66 @@ class ExportWorker @AssistedInject constructor(
         val engine = TtsEngine()
         val total = selected.size
         try {
-            setForeground(foregroundInfo(book.title, 0, total))
+            setForeground(foregroundInfo(book.title, 0, total, 0f))
             engine.load(voice, settings.threadsFor(voice.model.type), espeakPatch.dataDirFor(voice.model))
             val speed = settings.speed
             val sr = engine.sampleRate
             val pauseFrames = sr * settings.paragraphPauseMs / 1000
             val gapFrames = sr * 120 / 1000
 
+            val totalChunks = selected.sumOf { content.chapterRange(it).count() }.coerceAtLeast(1)
+            var chunksDone = 0
+            var lastReport = 0L
+
+            /** [n] = index of the current chapter in [selected]; shown to the user counting from 1. */
+            suspend fun report(n: Int) {
+                val fraction = chunksDone.toFloat() / totalChunks
+                setProgress(workDataOf(KEY_CHAPTER to n + 1, KEY_TOTAL to total, KEY_FRACTION to fraction))
+                setForeground(foregroundInfo(book.title, n + 1, total, fraction))
+                lastReport = SystemClock.elapsedRealtime()
+            }
+
             for ((n, i) in selected.withIndex()) {
                 val chapter = content.chapters[i]
                 coroutineContext.ensureActive()
-                setProgress(workDataOf(KEY_DONE to n, KEY_TOTAL to total))
-                setForeground(foregroundInfo(book.title, n, total))
+                report(n)
                 val name = "%03d - %s.m4a".format(i + 1, sanitize(chapter.title)).take(120)
                 val existing = folder.findFile(name)
-                if (existing != null && existing.length() > 0) continue
+                if (existing != null && existing.length() > 0) {
+                    chunksDone += content.chapterRange(i).count()
+                    continue
+                }
 
-                val tmp = File(applicationContext.cacheDir, "export_$i.m4a")
-                val encoder = AacEncoder(tmp, sr)
+                // Not cacheDir: Android purges it when storage is low, even while the file is being written.
+                val tmp = File(applicationContext.noBackupFilesDir, "export_$bookId.m4a")
                 try {
-                    for (ci in content.chapterRange(i)) {
-                        coroutineContext.ensureActive()
-                        val chunk = content.chunks[ci]
-                        val text = speechText.prepare(chunk.text, book.lang)
-                        val pcm = engine.generate(text, voice.sid, speed, book.lang, settings.qualitySteps)
-                        val gap = if (chunk.paragraphEnd || chunk.heading) pauseFrames else gapFrames
-                        encoder.write(pcm.copyOf(pcm.size + gap))
+                    val encoder = AacEncoder(tmp, sr)
+                    try {
+                        for (ci in content.chapterRange(i)) {
+                            coroutineContext.ensureActive()
+                            val chunk = content.chunks[ci]
+                            val text = speechText.prepare(chunk.text, book.lang)
+                            val pcm = engine.generate(text, voice.sid, speed, book.lang, settings.qualitySteps)
+                            val gap = if (chunk.paragraphEnd || chunk.heading) pauseFrames else gapFrames
+                            encoder.write(pcm.copyOf(pcm.size + gap))
+                            chunksDone++
+                            if (SystemClock.elapsedRealtime() - lastReport >= REPORT_INTERVAL_MS) report(n)
+                        }
+                        encoder.finish()
+                    } catch (e: Throwable) {
+                        encoder.release()
+                        throw e
                     }
-                    encoder.finish()
-                } catch (e: Throwable) {
-                    encoder.release()
+                    existing?.delete()
+                    val out = folder.createFile("audio/mp4", name)
+                        ?: error("Cannot create $name")
+                    applicationContext.contentResolver.openOutputStream(out.uri)!!.use { os ->
+                        tmp.inputStream().use { it.copyTo(os) }
+                    }
+                } finally {
                     tmp.delete()
-                    throw e
                 }
-                existing?.delete()
-                val out = folder.createFile("audio/mp4", name)
-                    ?: error("Cannot create $name")
-                applicationContext.contentResolver.openOutputStream(out.uri)!!.use { os ->
-                    tmp.inputStream().use { it.copyTo(os) }
-                }
-                tmp.delete()
             }
-            setProgress(workDataOf(KEY_DONE to total, KEY_TOTAL to total))
             Result.success()
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
@@ -117,14 +139,14 @@ class ExportWorker @AssistedInject constructor(
 
     private fun sanitize(s: String) = s.replace(Regex("""[\\/:*?"<>|\n\r\t]"""), "_").trim().ifEmpty { "book" }
 
-    private fun foregroundInfo(title: String, done: Int, total: Int): ForegroundInfo {
+    private fun foregroundInfo(title: String, chapter: Int, total: Int, fraction: Float): ForegroundInfo {
         val n = NotificationCompat.Builder(applicationContext, BookTtsApp.CHANNEL_WORK)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(applicationContext.getString(R.string.exporting, title))
-            .setContentText("$done / $total")
+            .setContentText("$chapter / $total")
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setProgress(total, done, false)
+            .setProgress(100, (fraction * 100).toInt(), chapter == 0)
             .addAction(0, applicationContext.getString(R.string.cancel), WorkManager.getInstance(applicationContext).createCancelPendingIntent(id))
             .build()
         return if (Build.VERSION.SDK_INT >= 29) {
@@ -136,11 +158,15 @@ class ExportWorker @AssistedInject constructor(
 
     companion object {
         private const val NOTIF_ID = 2001
+        private const val REPORT_INTERVAL_MS = 1000L
         const val KEY_BOOK = "book"
         const val KEY_TREE = "tree"
         const val KEY_CHAPTERS = "chapters"
-        const val KEY_DONE = "done"
+        /** Number of the chapter being exported, counting from 1. */
+        const val KEY_CHAPTER = "chapter"
         const val KEY_TOTAL = "total"
+        /** Share of the selected text already exported, 0..1. */
+        const val KEY_FRACTION = "fraction"
         const val KEY_ERROR = "error"
 
         fun uniqueName(bookId: String) = "export-$bookId"

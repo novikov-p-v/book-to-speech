@@ -178,12 +178,19 @@ fun ReaderScreen(
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             if (export != null && (export.state == WorkInfo.State.RUNNING || export.state == WorkInfo.State.ENQUEUED)) {
-                val done = export.progress.getInt(ExportWorker.KEY_DONE, 0)
+                val chapter = export.progress.getInt(ExportWorker.KEY_CHAPTER, 0)
                 val total = export.progress.getInt(ExportWorker.KEY_TOTAL, 0)
+                val fraction = export.progress.getFloat(ExportWorker.KEY_FRACTION, 0f)
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.export_progress, done, total), style = MaterialTheme.typography.bodySmall)
-                        LinearProgressIndicator(progress = { if (total > 0) done.toFloat() / total else 0f }, modifier = Modifier.fillMaxWidth())
+                        if (total > 0) {
+                            Text(stringResource(R.string.export_progress, chapter, total), style = MaterialTheme.typography.bodySmall)
+                            LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+                        } else {
+                            // Waiting to start or loading the voice.
+                            Text(stringResource(R.string.exporting, book?.title.orEmpty()), style = MaterialTheme.typography.bodySmall)
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
                     }
                     TextButton(onClick = { ExportWorker.cancel(context, bookId) }) { Text(stringResource(R.string.cancel)) }
                 }
